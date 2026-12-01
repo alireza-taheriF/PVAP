@@ -52,8 +52,9 @@ FRAME = RATE * 20 // 1000
 
 class CallServer:
     def __init__(self, cfg: Config, asr, tts, llm, personas: dict[str, Persona],
-                 learner=None, on_call_end=None) -> None:
+                 learner=None, on_call_end=None, interviews=None) -> None:
         self.cfg, self.asr, self.tts, self.llm = cfg, asr, tts, llm
+        self.interviews = interviews  # pvap.web.interview_routes.InterviewHub (optional)
         self.personas = personas
         self.learner = learner
         self.on_call_end = on_call_end
@@ -73,8 +74,17 @@ class CallServer:
             if req.path == "/ws" and req.is_websocket:
                 ws = await WebSocket.accept(req, reader, writer)
                 if ws:
-                    await self.call(ws, req.query)
+                    if req.query.get("mode") == "interview" and self.interviews is not None:
+                        await self.interviews.ws(ws, req.query)
+                    else:
+                        await self.call(ws, req.query)
                 return
+            if self.interviews is not None:
+                resp = await self.interviews.http(req)
+                if resp is not None:
+                    writer.write(resp)
+                    await writer.drain()
+                    return
             if req.path in ("/", "/index.html", "/call"):
                 body = (STATIC / "call.html").read_bytes()
                 writer.write(http_response("200 OK", body, "text/html; charset=utf-8"))
@@ -218,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("set [asr] whisper_dir in pvap.toml (sherpa-onnx Whisper export)")
     asr = WhisperOnnxASR(cfg.whisper_dir)
     tts = AvaTTS(RATE, voice_dir=cfg.voice_dir or None, g2p_dir=cfg.g2p_dir or None,
-                 intensity=cfg.intensity, speed=cfg.speed, pitch_semitones=cfg.pitch_semitones)
+                 intensity=cfg.intensity, speed=cfg.speed, pitch_semitones=cfg.pitch_semitones,
+                 stance=cfg.stance)
     if args.rule_llm:
         from pvap.backends.llm import RuleBasedLLM
 
@@ -234,7 +245,14 @@ def main(argv: list[str] | None = None) -> int:
         from ava_voice.tts.self_check import PronunciationLearner
 
         learner = PronunciationLearner(tts._neural, AvaWhisper(cfg.whisper_dir, threads=1))
-    server = CallServer(cfg, asr, tts, llm, personas, learner)
+    from pvap.web.interview_routes import InterviewHub
+
+    hub = InterviewHub(cfg, asr, tts, llm)
+    from pvap.interview.engine import InterviewEngine
+
+    for plan in list(hub.plans.values())[:1]:
+        tts.warm(InterviewEngine(plan, "", cfg.company).opening())
+    server = CallServer(cfg, asr, tts, llm, personas, learner, interviews=hub)
     ctx = None
     if cfg.cert and cfg.key:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -247,6 +265,8 @@ def main(argv: list[str] | None = None) -> int:
         for ip in _local_ips():
             for who in personas or {"": None}:
                 log.info("call link: %s://%s:%d/?who=%s", scheme, ip, cfg.port, who)
+            log.info("interview page: %s://%s:%d/interview?role=ai_engineer", scheme, ip, cfg.port)
+            log.info("recruiter dashboard: %s://%s:%d/recruiter?token=%s", scheme, ip, cfg.port, hub.store.admin_token)
         if not ctx:
             log.info("note: phones need HTTPS for the microphone — use a tunnel or --cert/--key")
         async with srv:

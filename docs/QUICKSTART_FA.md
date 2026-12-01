@@ -94,3 +94,10 @@ pitch_semitones = 0
 ## سرعت و صدا
 
 اگر صدا هنوز کند یا بم به نظرت رسید، در `[voice]` مقدار `speed` (مثلاً ۱.۲۵) و `pitch_semitones` (مثلاً ۳) را بالاتر ببر. شدت احساس با `intensity` تنظیم می‌شود.
+
+## مصاحبه‌گر هوشمند فارسی
+
+`python -m pvap.web` علاوه بر تماس، صفحه‌ی مصاحبه را هم بالا می‌آورد: `http://localhost:8443/interview?role=ai_engineer`
+و داشبورد استخدام `http://localhost:8443/recruiter?token=…` (توکن در خروجی چاپ می‌شود؛ یا `python -m pvap.interview token`).
+لینک دعوت یک‌بارمصرف: `python -m pvap.interview invite ai_engineer --name "علی" --minutes 20`.
+راهنمای کامل: [`INTERVIEW_FA.md`](INTERVIEW_FA.md).

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>مصاحبه‌ی هوشمند</title>
+<style>
+:root { --bg:#0b0d17; --bg2:#141832; --fg:#eef0fa; --mut:#9aa0c0; --line:#262b4d; --acc:#8b7bff; --ok:#3ddc97; --bad:#ff6b81; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:radial-gradient(120% 90% at 50% 0%, var(--bg2), var(--bg) 70%); color:var(--fg);
+  font-family: Tahoma, "Segoe UI", "Noto Naskh Arabic", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+body { display:flex; flex-direction:column; min-height:100dvh; }
+.hidden { display:none !important; }
+button { font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #b9b0ff; outline-offset:2px; }
+.screen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 18px; gap:16px; }
+.card { width:min(520px,100%); background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:20px; padding:24px; backdrop-filter:blur(8px); }
+h1 { margin:0 0 6px; font-size:1.5rem; }
+p.sub { margin:0 0 18px; color:var(--mut); line-height:1.9; }
+label { display:block; margin:14px 0 6px; color:var(--mut); font-size:.92rem; }
+input[type=text], select { width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:#0f1226; color:var(--fg); font:inherit; }
+.check { display:flex; gap:10px; align-items:flex-start; margin:18px 0 6px; line-height:1.9; color:var(--fg); font-size:.95rem; }
+.check input { margin-top:7px; width:18px; height:18px; accent-color:var(--acc); }
+.row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+.btn { flex:1; min-width:140px; padding:13px 18px; border-radius:14px; border:1px solid var(--line); background:#1a1f3f; }
+.btn.primary { background:linear-gradient(135deg,#7c6bff,#b06bff); border-color:transparent; font-weight:700; }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.meter { height:8px; border-radius:6px; background:#0f1226; overflow:hidden; margin-top:10px; border:1px solid var(--line); }
+.meter > i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),#9ef0c8); transition:width .06s linear; }
+.msg { min-height:1.4em; font-size:.9rem; margin-top:8px; color:var(--mut); }
+.msg.bad { color:var(--bad); } .msg.good { color:var(--ok); }
+.notice { margin-top:16px; padding:12px 14px; border-radius:12px; background:rgba(139,123,255,.1); border:1px solid rgba(139,123,255,.3); color:#cfc9ff; font-size:.9rem; line-height:1.9; }
+#stage { flex:1; position:relative; width:100%; display:flex; flex-direction:column; }
+#orbwrap { flex:1; position:relative; min-height:300px; }
+canvas { position:absolute; inset:0; width:100%; height:100%; }
+#top { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; gap:12px; color:var(--mut); font-size:.9rem; }
+#prog { padding:0 18px; }
+#prog .bar { height:4px; border-radius:3px; background:#1a1f3f; overflow:hidden; }
+#prog .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg,#7c6bff,#b06bff); transition:width .6s ease; }
+#prog .t { display:flex; justify-content:space-between; margin-top:8px; font-size:.88rem; color:var(--mut); }
+#status { text-align:center; font-size:1.05rem; min-height:1.8em; padding:6px 18px; color:var(--fg); }
+#caps { padding:0 18px 8px; min-height:5.2em; text-align:center; line-height:2; font-size:1.02rem; }
+#caps .a { color:#fff; } #caps .u { color:var(--mut); font-size:.92rem; display:block; margin-top:4px; }
+#bar { display:flex; justify-content:center; gap:12px; padding:10px 18px calc(18px + env(safe-area-inset-bottom)); }
+.chip { padding:10px 18px; border-radius:999px; border:1px solid var(--line); background:#161a38; }
+.chip.on { background:#2a2f63; border-color:#5a52c9; }
+.chip.end { background:#3a1624; border-color:#7a2a44; }
+#confirm { text-align:center; padding:4px 18px 12px; color:var(--mut); }
+#confirm button { margin:6px 6px 0; }
+@media (prefers-reduced-motion: reduce) { .meter > i, #prog .bar > i { transition:none; } }
+</style>
+</head>
+<body>
+
+<!-- 1. before the interview -->
+<section id="intro" class="screen">
+  <div class="card">
+    <h1 id="title">مصاحبه‌ی هوشمند</h1>
+    <p class="sub" id="desc">یک مصاحبه‌ی صوتی به زبان فارسی با دستیار هوش مصنوعی. فقط به یک محیط ساکت و یک میکروفون نیاز دارید.</p>
+
+    <div id="roleBox"><label for="role">موقعیت شغلی</label><select id="role"></select></div>
+    <label for="name">نام و نام خانوادگی</label>
+    <input id="name" type="text" maxlength="60" autocomplete="name" placeholder="مثلاً: علی رضایی">
+
+    <label class="check" for="consent"><input id="consent" type="checkbox">
+      <span>می‌دانم که این مصاحبه را <b>هوش مصنوعی</b> انجام می‌دهد، و صدا و متن گفت‌وگو برای تیم استخدام ذخیره می‌شود. تصمیم نهایی با انسان است.</span></label>
+
+    <div class="row">
+      <button class="btn" id="mictest" type="button">تست میکروفون و بلندگو</button>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="level"></i></div>
+    <div class="msg" id="micmsg" role="status"></div>
+
+    <div class="row"><button class="btn primary" id="start" type="button" disabled>شروع مصاحبه</button></div>
+    <div class="msg bad" id="err" role="alert"></div>
+    <div class="notice">با هدفون یا در جای ساکت مصاحبه بدهید. می‌توانید هر زمان حرف بزنید و هوش مصنوعی مکث می‌کند. اگر سؤالی را متوجه نشدید، بگویید «دوباره بگویید».</div>
+  </div>
+</section>
+
+<!-- 2. the interview -->
+<section id="stage" class="hidden" aria-live="off">
+  <div id="top"><span id="roleName"></span><span id="timer" dir="ltr" aria-label="زمان سپری‌شده">۰۰:۰۰</span></div>
+  <div id="prog"><div class="bar"><i id="pbar"></i></div><div class="t"><span id="ptopic"></span><span id="pnum"></span></div></div>
+  <div id="orbwrap"><canvas id="orb" aria-hidden="true"></canvas></div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="caps" aria-live="polite"></div>
+  <div id="confirm" class="hidden">مصاحبه را همین‌جا پایان بدهیم؟
+    <br><button class="chip end" id="yesEnd" type="button">بله، پایان</button><button class="chip" id="noEnd" type="button">ادامه می‌دهم</button></div>
+  <div id="bar">
+    <button class="chip on" id="capBtn" type="button" aria-pressed="true">زیرنویس</button>
+    <button class="chip end" id="endBtn" type="button">پایان مصاحبه</button>
+  </div>
+</section>
+
+<!-- 3. after -->
+<section id="done" class="screen hidden">
+  <div class="card" style="text-align:center">
+    <h1 id="doneTitle">ممنون از وقتی که گذاشتید</h1>
+    <p class="sub" id="doneMsg"></p>
+    <div class="row"><button class="btn" id="closeBtn" type="button">بستن</button></div>
+  </div>
+</section>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const INVITE = params.get("invite") || "";
+const RATE = 16000, FRAME = 320;
+const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let ws, ctx, micStream, captureNode, playNode, analyser, ended = false, t0 = 0, timerId = 0, endedMsg = null;
+let info = null, roleId = params.get("role") || "ai_engineer", fixedName = "";
+
+// ---------------------------------------------------------------- setup screen
+async function loadInfo() {
+  try {
+    const q = new URLSearchParams(); if (INVITE) q.set("invite", INVITE); if (roleId) q.set("role", roleId);
+    info = await (await fetch("/api/interview/info?" + q)).json();
+  } catch (e) { $("err").textContent = "ارتباط با سرور برقرار نشد."; return; }
+  const sel = $("role"); sel.textContent = "";
+  for (const r of info.roles || []) {
+    const o = document.createElement("option"); o.value = r.id; o.textContent = `${r.title} (حدود ${fa(r.minutes)} دقیقه)`; sel.appendChild(o);
+  }
+  if (info.invite) {
+    if (!info.invite.valid) { $("err").textContent = "این لینک دعوت معتبر نیست یا قبلاً استفاده شده است."; $("start").disabled = true; lockedBad = true; }
+    else { roleId = info.invite.role; fixedName = info.invite.name || ""; $("roleBox").classList.add("hidden"); if (fixedName) $("name").value = fixedName; }
+  } else if (info.require_invite) {
+    $("err").textContent = "برای این مصاحبه به لینک دعوت نیاز دارید."; lockedBad = true;
+  }
+  if ([...sel.options].some((o) => o.value === roleId)) sel.value = roleId; else roleId = sel.value;
+  sel.onchange = () => { roleId = sel.value; showRole(); };
+  showRole();
+  document.title = "مصاحبه‌ی هوشمند" + (info.company ? " · " + info.company : "");
+  updateStart();
+}
+let lockedBad = false;
+function showRole() {
+  const r = (info.roles || []).find((x) => x.id === roleId);
+  if (r) { $("title").textContent = r.title; $("desc").textContent = (r.description || "") + " مدت تقریبی: " + fa(r.minutes) + " دقیقه، " + fa(r.questions) + " سؤال."; }
+}
+function updateStart() {
+  const nameOk = $("name").value.trim().length >= 2;
+  $("start").disabled = lockedBad || !($("consent").checked && nameOk);
+}
+$("consent").onchange = updateStart; $("name").oninput = updateStart;
+
+// mic + speaker test
+let testStream = null, testCtx = null, testRaf = 0;
+$("mictest").onclick = async () => {
+  const msg = $("micmsg"); msg.className = "msg";
+  try {
+    testStream && testStream.getTracks().forEach((t) => t.stop());
+    testStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+  } catch (e) { msg.textContent = "دسترسی به میکروفون داده نشد. اجازه‌ی میکروفون را در مرورگر فعال کنید."; msg.className = "msg bad"; return; }
+  testCtx = testCtx || new (window.AudioContext || window.webkitAudioContext)();
+  await testCtx.resume();
+  const an = testCtx.createAnalyser(); an.fftSize = 1024; testCtx.createMediaStreamSource(testStream).connect(an);
+  // a short chime through the speakers
+  const o = testCtx.createOscillator(), g = testCtx.createGain(); o.frequency.value = 660; g.gain.value = 0.0001;
+  g.gain.exponentialRampToValueAtTime(0.12, testCtx.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, testCtx.currentTime + 0.6);
+  o.connect(g).connect(testCtx.destination); o.start(); o.stop(testCtx.currentTime + 0.65);
+  msg.textContent = "یک جمله بگویید؛ نوار باید حرکت کند. (اگر صدای زنگ را شنیدید، بلندگو سالم است.)";
+  const buf = new Float32Array(an.fftSize); let peak = 0; const t1 = performance.now();
+  cancelAnimationFrame(testRaf);
+  const loop = () => {
+    an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length);
+    peak = Math.max(peak, rms); $("level").style.width = Math.min(100, rms * 500) + "%";
+    if (performance.now() - t1 < 6000) testRaf = requestAnimationFrame(loop);
+    else { $("level").style.width = "0"; testStream.getTracks().forEach((t) => t.stop());
+      msg.textContent = peak > 0.02 ? "میکروفون خوب کار می‌کند ✓" : "صدایی دریافت نشد. میکروفون دیگری را امتحان کنید یا نزدیک‌تر بنشینید.";
+      msg.className = "msg " + (peak > 0.02 ? "good" : "bad"); }
+  };
+  loop();
+};
+
+// ---------------------------------------------------------------- audio worklets (same as the call page)
+const WORKLETS = `
+class Capture extends AudioWorkletProcessor {
+  constructor() { super(); this.ratio = sampleRate / ${RATE}; this.pos = 0; this.prev = 0; this.lp = 0;
+    this.buf = new Int16Array(${FRAME}); this.n = 0; this.lp2 = 0;
+    const fc = 7000 / sampleRate; this.a = Math.min(1, 2 * Math.PI * fc / (1 + 2 * Math.PI * fc)); }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      this.lp += this.a * (ch[i] - this.lp); this.lp2 += this.a * (this.lp - this.lp2); const x = this.lp2;
+      while (this.pos <= 1) {
+        const y = this.prev + (x - this.prev) * this.pos;
+        this.buf[this.n++] = Math.max(-1, Math.min(1, y)) * 32767;
+        if (this.n === ${FRAME}) { this.port.postMessage(this.buf.slice(0)); this.n = 0; }
+        this.pos += this.ratio;
+      }
+      this.pos -= 1; this.prev = x;
+    }
+    return true;
+  }
+}
+class Play extends AudioWorkletProcessor {
+  constructor() { super(); this.q = []; this.cur = null; this.ci = 0; this.step = ${RATE} / sampleRate; this.frac = 0; this.last = 0; this.prevS = 0;
+    this.port.onmessage = (e) => { if (e.data === "clear") { this.q = []; this.cur = null; } else this.q.push(e.data); }; }
+  next() { if (!this.cur || this.ci >= this.cur.length) { this.cur = this.q.shift() || null; this.ci = 0; }
+    return this.cur ? this.cur[this.ci++] / 32768 : 0; }
+  process(_, outputs) {
+    const out = outputs[0][0];
+    for (let i = 0; i < out.length; i++) {
+      this.frac += this.step;
+      while (this.frac >= 1) { this.frac -= 1; this.prevS = this.last; this.last = this.next(); }
+      out[i] = this.prevS + (this.last - this.prevS) * this.frac;
+    }
+    return true;
+  }
+}
+registerProcessor("capture", Capture); registerProcessor("play", Play);`;
+
+async function routeThroughWebRTC(stream) {
+  // Chrome's echo canceller only "hears" audio that arrives over WebRTC: loop the agent's voice through a local peer pair.
+  const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+  a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
+  b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+  const audio = new Audio(); audio.autoplay = true; audio.playsInline = true;
+  b.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); };
+  stream.getTracks().forEach((t) => a.addTrack(t, stream));
+  const offer = await a.createOffer(); await a.setLocalDescription(offer); await b.setRemoteDescription(offer);
+  const answer = await b.createAnswer(); await b.setLocalDescription(answer); await a.setRemoteDescription(answer);
+  return audio;
+}
+
+// ---------------------------------------------------------------- starting
+$("start").onclick = async () => {
+  $("err").textContent = "";
+  if (testStream) testStream.getTracks().forEach((t) => t.stop());
+  cancelAnimationFrame(testRaf);
+  $("start").disabled = true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) { $("err").textContent = "دسترسی به میکروفون داده نشد."; updateStart(); return; }
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  await ctx.resume();
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLETS], { type: "application/javascript" })));
+  const src = ctx.createMediaStreamSource(micStream);
+  captureNode = new AudioWorkletNode(ctx, "capture"); src.connect(captureNode);
+  micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 1024; src.connect(micAnalyser);
+  playNode = new AudioWorkletNode(ctx, "play", { outputChannelCount: [1] });
+  analyser = ctx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.2;
+  playNode.connect(analyser);
+  const mute = ctx.createGain(); mute.gain.value = 0; analyser.connect(mute).connect(ctx.destination);  // keep the analyser pulled
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIOS && window.RTCPeerConnection) {
+    const dest = ctx.createMediaStreamDestination(); playNode.connect(dest);
+    try { await routeThroughWebRTC(dest.stream); } catch (e) { playNode.connect(ctx.destination); }
+  } else playNode.connect(ctx.destination);
+  const silent = ctx.createGain(); silent.gain.value = 0; captureNode.connect(silent).connect(ctx.destination);
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+
+  const q = new URLSearchParams({ mode: "interview", role: roleId, name: $("name").value.trim(), consent: "1" });
+  if (INVITE) q.set("invite", INVITE);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?${q}`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { $("intro").classList.add("hidden"); $("stage").classList.remove("hidden"); setStatus("در حال اتصال…"); startOrb(); };
+  ws.onmessage = onMessage;
+  ws.onerror = () => { if (!t0) backToIntro("اتصال به سرور برقرار نشد."); };
+  ws.onclose = () => { if (!t0 && !ended) backToIntro("اتصال به سرور برقرار نشد."); else finish(); };
+  captureNode.port.onmessage = (e) => { if (ws.readyState === 1) ws.send(e.data.buffer); };
+};
+
+function backToIntro(msg) {
+  stopAudio(); $("stage").classList.add("hidden"); $("intro").classList.remove("hidden");
+  $("err").textContent = msg; ended = false; updateStart();
+}
+
+let agentText = "", userText = "", lastStance = "warm", callerSpeaking = false, lastCallerStop = 0, agentSpoke = false;
+function onMessage(e) {
+  if (typeof e.data !== "string") { playNode.port.postMessage(new Int16Array(e.data)); return; }
+  let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+  switch (m.type) {
+    case "hello":
+      t0 = Date.now(); timerId = setInterval(tick, 1000); tick();
+      $("roleName").textContent = m.role + (m.company ? " · " + m.company : "");
+      setProgress(0, m.questions, "شروع"); break;
+    case "clear": playNode.port.postMessage("clear"); break;
+    case "agent":
+      lastStance = m.stance || lastStance; agentSpoke = true;
+      agentText = m.text; renderCaps(); break;
+    case "caller":
+      callerSpeaking = !!m.speaking; if (!m.speaking) lastCallerStop = performance.now(); break;
+    case "turn": userText = m.text; renderCaps(); break;
+    case "progress": setProgress(m.index, m.total, m.topic); break;
+    case "ended": endedMsg = m; break;
+    case "error": case "busy": ended = true; backToIntro(m.message || "خطا"); break;
+  }
+}
+function esc(s) { return String(s); }
+function renderCaps() {
+  const c = $("caps"); c.textContent = "";
+  if (!showCaps) return;
+  if (agentText) { const a = document.createElement("span"); a.className = "a"; a.textContent = fa(agentText); c.appendChild(a); }
+  if (userText) { const u = document.createElement("span"); u.className = "u"; u.textContent = "شما: " + fa(userText); c.appendChild(u); }
+}
+function setProgress(i, total, topic) {
+  $("pbar").style.width = (total ? Math.min(100, (i / total) * 100) : 0) + "%";
+  $("ptopic").textContent = topic || ""; $("pnum").textContent = i > 0 && i <= total ? `سؤال ${fa(i)} از ${fa(total)}` : "";
+}
+function setStatus(s) { $("status").textContent = s; }
+function tick() { const s = Math.floor((Date.now() - t0) / 1000);
+  $("timer").textContent = fa(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")); }
+
+let showCaps = true;
+$("capBtn").onclick = () => { showCaps = !showCaps; $("capBtn").classList.toggle("on", showCaps); $("capBtn").setAttribute("aria-pressed", showCaps); renderCaps(); };
+$("endBtn").onclick = () => { $("confirm").classList.remove("hidden"); };
+$("noEnd").onclick = () => { $("confirm").classList.add("hidden"); };
+$("yesEnd").onclick = () => { $("confirm").classList.add("hidden"); hangup(); };
+$("closeBtn").onclick = () => { window.close(); location.href = "about:blank"; };
+
+function hangup() { try { ws && ws.readyState === 1 && ws.send('{"type":"hangup"}'); } catch (e) {} setTimeout(finish, 600); }
+function stopAudio() {
+  clearInterval(timerId); cancelAnimationFrame(raf);
+  try { ws && ws.close(); } catch (e) {}
+  micStream && micStream.getTracks().forEach((t) => t.stop()); ctx && ctx.state !== "closed" && ctx.close();
+}
+function finish() {
+  if (ended) return; ended = true;
+  const wait = endedMsg && endedMsg.status !== "disconnected" && agentSpoke ? 1400 : 0;  // let the last words finish playing
+  setTimeout(() => {
+    stopAudio();
+    const st = endedMsg ? endedMsg.status : "disconnected";
+    const texts = {
+      completed: "مصاحبه کامل شد. جواب‌های شما برای تیم استخدام ارسال شد و خودشان با شما تماس می‌گیرند.",
+      ended_early: "مصاحبه پایان یافت. آنچه گفته بودید برای تیم استخدام ارسال شد.",
+      time_up: "زمان مصاحبه تمام شد. جواب‌های شما برای تیم استخدام ارسال شد.",
+      no_response: "صدایی از شما دریافت نشد. اگر مشکل میکروفون بود، دوباره از همان لینک وارد شوید.",
+      disconnected: "ارتباط قطع شد. آنچه تا این‌جا گفته بودید ذخیره شد؛ اگر لازم باشد تیم استخدام با شما هماهنگ می‌کند.",
+    };
+    $("doneMsg").textContent = texts[st] || texts.completed;
+    $("stage").classList.add("hidden"); $("intro").classList.add("hidden"); $("done").classList.remove("hidden");
+  }, wait);
+}
+
+// ---------------------------------------------------------------- the orb
+const HUES = { // stance -> [hue, saturation, lightness]
+  neutral: [235, 70, 62], warm: [28, 88, 62], cheerful: [45, 95, 60], praise: [330, 85, 66], encouraging: [150, 70, 52],
+  curious: [215, 85, 64], empathic: [270, 60, 68], apologetic: [225, 40, 62], reassuring: [175, 65, 52], serious: [222, 60, 52],
+  thinking: [245, 55, 60], playful: [305, 80, 66], farewell: [20, 80, 66],
+};
+let micAnalyser = null, raf = 0, level = 0, micLevel = 0, hue = [235, 70, 62], energy = 0, t = 0, last = 0;
+const bufA = new Float32Array(1024), bufM = new Float32Array(1024);
+const rms = (an, buf) => { if (!an) return 0; an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
+const approach = (cur, target, up, down) => cur + (target - cur) * (target > cur ? up : down);
+
+function startOrb() {
+  const cv = $("orb"), g = cv.getContext("2d");
+  const fit = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.max(2, r.width * d); cv.height = Math.max(2, r.height * d); g.setTransform(d, 0, 0, d, 0, 0); };
+  fit(); addEventListener("resize", fit);
+  const N = 120;
+  const draw = (now) => {
+    raf = requestAnimationFrame(draw);
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; t += dt;
+    level = approach(level, Math.min(1, rms(analyser, bufA) * 5), 0.55, 0.12);
+    micLevel = approach(micLevel, Math.min(1, rms(micAnalyser, bufM) * 5), 0.4, 0.1);
+    const speaking = level > 0.04;
+    const listening = callerSpeaking;
+    const thinking = !speaking && !listening && performance.now() - lastCallerStop < 9000 && lastCallerStop > 0;
+    if (speaking) setStatus("مصاحبه‌گر صحبت می‌کند"); else if (listening) setStatus("دارم گوش می‌دهم…");
+    else if (thinking) setStatus("در حال فکر کردن…"); else if (agentSpoke) setStatus("نوبت شماست"); else setStatus("در حال اتصال…");
+    const target = HUES[lastStance] || HUES.warm;
+    const col = listening ? [195, 70, 58] : target;
+    for (let i = 0; i < 3; i++) hue[i] = approach(hue[i], col[i], 0.06, 0.06);
+    const e = speaking ? level : listening ? micLevel * 0.55 : thinking ? 0.1 + 0.05 * Math.sin(t * 3) : 0.05 + 0.03 * Math.sin(t * 1.3);
+    energy = approach(energy, e, 0.35, 0.1);
+    const motion = reduced ? 0.25 : 1;
+    const w = cv.clientWidth, h = cv.clientHeight, cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.2;
+    g.clearRect(0, 0, w, h);
+    const [H, S, L] = hue;
+    // soft halo
+    const haloR = Math.min(R * (2.4 + energy * 1.2 * motion), Math.min(w, h) * 0.5);  // fade out before the canvas edge
+    const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, haloR);
+    halo.addColorStop(0, `hsla(${H},${S}%,${L}%,${0.28 + energy * 0.25})`); halo.addColorStop(1, `hsla(${H},${S}%,${L}%,0)`);
+    g.fillStyle = halo; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "lighter";
+    for (let layer = 0; layer < 3; layer++) {
+      const rad = R * (1 + 0.28 * energy * motion + layer * 0.045 * (speaking ? 1 : 0.4));
+      g.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const wob = (Math.sin(a * 3 + t * (1.1 + layer * .5)) * 0.5 + Math.sin(a * 5 - t * (1.7 + layer * .3)) * 0.3 + Math.sin(a * 2 + t * 0.7 + layer) * 0.4)
+          * (0.018 + 0.1 * energy) * motion;
+        const r = rad * (1 + wob);
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.closePath();
+      const grad = g.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.1, cx, cy, rad * 1.15);
+      grad.addColorStop(0, `hsla(${H + layer * 14},${S}%,${Math.min(80, L + 14)}%,${0.42 - layer * 0.09})`);
+      grad.addColorStop(1, `hsla(${H - layer * 10},${S}%,${L - 8}%,${0.38 - layer * 0.07})`);
+      g.fillStyle = grad; g.shadowColor = `hsla(${H},${S}%,${L}%,.6)`; g.shadowBlur = 30 + energy * 40; g.fill();
+    }
+    g.shadowBlur = 0; g.globalCompositeOperation = "source-over";
+    if (listening) {  // a thin ring that follows the candidate's own voice
+      g.beginPath(); g.arc(cx, cy, R * (1.5 + micLevel * 0.35 * motion), 0, Math.PI * 2);
+      g.strokeStyle = `hsla(195,80%,70%,${0.25 + micLevel * 0.5})`; g.lineWidth = 2; g.stroke();
+    }
+    if (thinking && !reduced) {  // three dots orbiting while the agent is working out what to say
+      for (let k = 0; k < 3; k++) { const a = t * 1.8 + (k * Math.PI * 2) / 3, d = R * 1.55;
+        g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 4, 0, Math.PI * 2);
+        g.fillStyle = `hsla(${H},${S}%,${L + 15}%,.85)`; g.fill(); }
+    }
+  };
+  raf = requestAnimationFrame(draw);
+}
+
+loadInfo();
+</script>
+</body>
+</html>

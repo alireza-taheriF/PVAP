@@ -45,7 +45,10 @@ async def read_request(reader: asyncio.StreamReader) -> HttpRequest | None:
         head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=15)
     except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, asyncio.TimeoutError, ConnectionError):
         return None
-    lines = head.decode("latin-1").split("\r\n")
+    try:
+        lines = head.decode("utf-8").split("\r\n")
+    except UnicodeDecodeError:
+        lines = head.decode("latin-1").split("\r\n")
     parts = lines[0].split(" ")
     if len(parts) != 3:
         return None

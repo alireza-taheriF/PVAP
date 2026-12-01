@@ -39,9 +39,10 @@ class Config:
     whisper_dir: str = ""
     voice_dir: str = ""
     g2p_dir: str = ""
-    speed: float = 1.2
-    pitch_semitones: float = 2.0
-    intensity: float = 1.0
+    speed: float = 1.3
+    pitch_semitones: float = 2.5
+    intensity: float = 1.25
+    stance: str = "auto"
     endpoint_ms: int = 500
     learn_pronunciation: bool = True
     learn_memory: bool = True
@@ -49,6 +50,15 @@ class Config:
     port: int = 8443
     cert: str = ""
     key: str = ""
+    # --- interviews (see pvap/interview) ---
+    roles_dir: str = ""  # extra role files (*.toml), next to the built-in ones
+    interviews_dir: str = ""  # where transcripts and reports are kept (default ~/.pvap/interviews)
+    admin_token: str = ""  # recruiter dashboard token ("" = generated once and stored)
+    require_invite: bool = False  # only candidates with an invite link may start
+    company: str = ""  # shown in the greeting and the reports
+    interview_endpoint_ms: int = 1100  # a thinking candidate pauses; wait longer than on a phone call
+    max_minutes: int = 0  # hard limit per interview (0 = the role's own length plus a margin)
+    public_url: str = ""  # base URL put in invite links, e.g. the tunnel address
 
     def llm_profile(self) -> LLMProfile:
         return self.cloud if self.provider == "cloud" else self.local
@@ -83,11 +93,21 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
         cfg.speed = float(v.get("speed", cfg.speed))
         cfg.pitch_semitones = float(v.get("pitch_semitones", cfg.pitch_semitones))
         cfg.intensity = float(v.get("intensity", cfg.intensity))
+        cfg.stance = str(v.get("stance", cfg.stance))
         c = d.get("call", {})
         cfg.endpoint_ms = int(c.get("endpoint_ms", cfg.endpoint_ms))
         learn = d.get("learning", {})
         cfg.learn_pronunciation = bool(learn.get("pronunciation", cfg.learn_pronunciation))
         cfg.learn_memory = bool(learn.get("memory", cfg.learn_memory))
+        iv = d.get("interview", {})
+        cfg.roles_dir = os.path.expanduser(iv.get("roles_dir", cfg.roles_dir))
+        cfg.interviews_dir = os.path.expanduser(iv.get("data_dir", cfg.interviews_dir))
+        cfg.admin_token = str(iv.get("admin_token", cfg.admin_token))
+        cfg.require_invite = bool(iv.get("require_invite", cfg.require_invite))
+        cfg.company = str(iv.get("company", cfg.company))
+        cfg.interview_endpoint_ms = int(iv.get("endpoint_ms", cfg.interview_endpoint_ms))
+        cfg.max_minutes = int(iv.get("max_minutes", cfg.max_minutes))
+        cfg.public_url = str(iv.get("public_url", cfg.public_url)).rstrip("/")
         w = d.get("web", {})
         cfg.host = w.get("host", cfg.host)
         cfg.port = int(w.get("port", cfg.port))

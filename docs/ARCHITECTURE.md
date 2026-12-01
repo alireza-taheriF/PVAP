@@ -46,3 +46,30 @@ sits behind an interface the full design can grow into.
 | LLM first token | ≤ 200 ms | not measured (rule-based) |
 | TTS first chunk + pump | ≤ 150 ms | 100–400 ms (Ava neural voice, RTF ≈ 0.1) |
 | Barge-in reaction | ≤ 200 ms | 100–120 ms |
+
+## The interviewer (v1)
+
+```
+ candidate's browser ── WebSocket (16 kHz PCM + JSON) ──▶ InterviewHub (web/interview_routes.py)
+                                                              │ one InterviewRun per interview
+   CallSession  ◀── InterviewLLM ◀── InterviewEngine ◀── Plan (roles/*.toml)
+   VAD → ASR        (what to say)     (state machine)
+   (long answers in 12–24 s stretches)      │
+        │                                    └─ language model: one validated reaction sentence only
+        ▼
+   stance-marked text ⟦praise⟧… → AvaTTS(stance=…) → audio + `agent` events → the orb
+                                                  └─ at the end: Store → scoring → report (background)
+```
+
+* **Engine** (`pvap/interview/engine.py`): phases greeting → questions → candidate questions → done. Decides probe / elaborate /
+  skip / repeat / clarify / next from key-point coverage; fixed phrases come from the plan so the questions are always the ones
+  that were reviewed. `snapshot()/restore()` undo a decision the candidate never heard (they kept talking).
+* **Stances** (`pvap/markup.py`, Ava `tts/stance.py`): the text stream carries `⟦stance⟧` markers; the session cuts text into
+  sentence chunks and hands each chunk's stance to the voice. Unknown markers fall back to automatic stance.
+* **Controller** (`pvap/interview/controller.py`): interview clock, silence prompts (9 s, then +11 s, then +12 s; two silent skips
+  in a row end the interview), time limit, progress/caption events, saving and scoring.
+* **Session additions**: `say()` (agent-initiated speech), `on_event` hooks, long-answer chunked ASR, `silence_since`.
+* **Measured** (this sandbox, 2 shared CPU cores, real Whisper-turbo and Ava voice): a full 5-question interview with a simulated
+  candidate ends `completed` and is scored; first agent audio 0.3 s after connect; ASR of a 12 s answer ≈ 6 s here (the agent says
+  a short "آهان" meanwhile). Real hardware is faster. Re-run with `tools/interview_sim.py`; the page itself is checked in headless
+  Chrome by `tools/browser_check.py` (fake microphone).

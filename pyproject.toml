@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pvap"
-version = "0.1.0"
-description = "Persian Voice AI Platform — real-time Persian voice agent over phone calls (MVP)."
+version = "1.0.0"
+description = "Persian Voice AI Platform — real-time Persian voice agent over phone calls, browser calls and AI interviews."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Alireza Taheri" }]
@@ -14,7 +14,7 @@ dependencies = ["numpy>=1.26", "scipy>=1.11"]
 [project.optional-dependencies]
 # Persian TTS via Ava Voice (neural voice: Homo-GE2PE + VITS on onnxruntime).
 # Pinned to the branch with the neural voice until it is merged into main.
-ava = ["ava-voice[neural] @ git+https://github.com/alireza-taheriF/Ava-Voice@feat/first-audio-and-number-verbalizer"]
+ava = ["ava-voice[neural] @ git+https://github.com/alireza-taheriF/Ava-Voice@4d8b3fd04d8b0c8ef7f31a1fe5e208e60459f635"]
 # Speech recognition: Whisper on onnxruntime (recommended) …
 asr = ["onnxruntime>=1.17"]
 # … or via CTranslate2.
@@ -26,6 +26,7 @@ include = ["pvap*"]
 
 [tool.setuptools.package-data]
 "pvap.web" = ["static/*.html"]
+"pvap.interview" = ["roles/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

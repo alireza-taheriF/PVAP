@@ -23,9 +23,10 @@ whisper_dir = "~/models/sherpa-onnx-whisper-turbo"
 [voice]
 voice_dir = ""                # empty = Ava's default voice; or your cloned voice's folder
 g2p_dir = ""
-speed = 1.2                   # conversational pace (1.0 = the voice's reading pace)
-pitch_semitones = 2.0         # younger, livelier sound for deep voices; 0 for a cloned voice
-intensity = 1.0               # emotion strength
+speed = 1.3                   # conversational pace (1.0 = the voice's reading pace)
+pitch_semitones = 2.5         # younger, livelier sound for deep voices; 0 for a cloned voice
+intensity = 1.25              # emotion strength (1.0 = default, up to ~1.5 = theatrical)
+stance = "auto"               # "auto" reads how each sentence is meant; "none" = text-only emotion
 
 [call]
 endpoint_ms = 500
@@ -33,6 +34,16 @@ endpoint_ms = 500
 [learning]
 memory = true                 # remember facts about each caller across calls
 pronunciation = true          # re-hear own speech after each call and fix mispronunciations
+
+[interview]                   # the Persian AI interviewer: http://<host>/interview?role=ai_engineer
+roles_dir = ""                # your own role files (*.toml) in addition to the built-in ones
+data_dir = "~/.pvap/interviews"
+admin_token = ""              # recruiter dashboard token; empty = generated once, printed at start-up
+require_invite = false        # true = only candidates with a personal invite link can start
+company = ""                  # used in the greeting and reports
+endpoint_ms = 1100            # silence that ends an answer (candidates pause to think)
+max_minutes = 0               # 0 = the role's own length plus a margin
+public_url = ""               # e.g. your tunnel address; used in invite links
 
 [web]
 host = "0.0.0.0"

@@ -42,12 +42,16 @@ class AvaTTS:
         intensity: float = 1.0,
         seed: int | None = None,
         pitch_semitones: float = 0.0,
+        stance: str = "auto",
     ) -> None:
         if engine not in ("auto", "neural", "formant"):
             raise ValueError(f"unknown engine {engine!r}")
         self.sample_rate = sample_rate
         self._speed = speed
-        self._phrase_cache: dict[str, np.ndarray] = {}
+        #: How sentences are meant when the caller names no stance: "auto" reads cues
+        #: (question mark, praise, apology …), "none" is Ava's text-only emotion.
+        self.stance = stance
+        self._phrase_cache: dict[tuple[str, str | None], np.ndarray] = {}
         self._neural = None
         self._expr = None
         if engine in ("auto", "neural"):
@@ -66,7 +70,7 @@ class AvaTTS:
 
                 self._expr = ExpressiveVoice(self._neural, intensity=intensity, seed=seed,
                                              speed=speed, pitch_semitones=pitch_semitones)
-                self.name += f", expressive ×{intensity:g}, speed {speed:g}, pitch {pitch_semitones:+g} st"
+                self.name += f", expressive ×{intensity:g}, speed {speed:g}, pitch {pitch_semitones:+g} st, stance {stance}"
                 self.backchannel_keys = tuple(BACKCHANNELS)
                 self._bc_cache: dict[str, np.ndarray] = {}
                 for key in self.backchannel_keys:  # warm: reactions must be instant
@@ -82,28 +86,42 @@ class AvaTTS:
     def _to_call(self, wav: np.ndarray) -> np.ndarray:
         return resample(float_to_pcm(wav), self._neural.sample_rate, self.sample_rate)
 
-    def synthesize(self, text: str) -> np.ndarray:
+    def synthesize(self, text: str, stance: str | None = None) -> np.ndarray:
+        """Speak ``text`` (one sentence or a short chunk) in ``stance`` (default: :attr:`stance`)."""
         text = text.strip()
         if not text:
             return np.zeros(0, np.int16)
-        hit = self._phrase_cache.get(text)
+        key = (text, stance)
+        hit = self._phrase_cache.get(key)
         if hit is not None:
             return hit
-        pcm = self._synthesize(text)
+        pcm = self._synthesize(text, stance)
         if len(self._phrase_cache) < 256:  # greetings and stock phrases repeat
-            self._phrase_cache[text] = pcm
+            self._phrase_cache[key] = pcm
         return pcm
 
     def warm(self, *texts: str) -> None:
-        """Pre-render phrases (e.g. the greeting) so they play instantly."""
-        for t in texts:
-            if t:
-                self.synthesize(t)
+        """Pre-render phrases (e.g. the greeting) so they play instantly.
 
-    def _synthesize(self, text: str) -> np.ndarray:
+        Text may carry stance markers; it is cut into the same chunks the call session
+        speaks, so each one is a cache hit when the call starts.
+        """
+        from pvap.markup import split_marked, split_sentences
+
+        for t in texts:
+            for stance, seg in split_marked(t):
+                ready, rest = split_sentences(seg)
+                for chunk in [*ready, rest.strip()]:
+                    if chunk:
+                        self.synthesize(chunk, stance)
+
+    def _synthesize(self, text: str, stance: str | None = None) -> np.ndarray:
         if self._expr is not None:
             # the call session decides about the breath before a reply
-            return self._to_call(self._expr.render(text, leading_breath=False))
+            name = stance or self.stance
+            if name not in ("auto", "none") and name not in self._expr.stances:
+                name = "auto"  # a model may write a marker we do not know: never fail the turn over it
+            return self._to_call(self._expr.render(text, leading_breath=False, stance=name))
         if self._neural is not None:
             return self._to_call(self._neural.synthesize(text, speed=self._speed))
         samples = np.asarray(self._synth(self._plan(text), self._cfg), dtype=np.float64)

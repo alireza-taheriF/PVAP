@@ -51,6 +51,16 @@ things happen:
 
 Step-by-step Persian guide: [`docs/QUICKSTART_FA.md`](docs/QUICKSTART_FA.md).
 
+## Persian AI interviewer
+
+A candidate opens `/interview?role=ai_engineer`, sees an orb that moves with the interviewer's voice, and is interviewed
+in Persian; the recruiter reads a scored report at `/recruiter`. The interviewer follows a plan (questions spoken
+verbatim, key points to probe), reacts to what the candidate actually said, answers candidate questions only from
+the plan's FAQ, and never shows scores to the candidate. Scores are an aid for a human reviewer, not a decision.
+See [`docs/INTERVIEW_FA.md`](docs/INTERVIEW_FA.md) (Persian). Roles included: AI engineer, backend engineer,
+data scientist, general. `tools/interview_sim.py` runs a whole interview with a simulated candidate against the
+real Whisper and voice.
+
 ## Status: what is real
 
 | Stage | Implementation | Status |

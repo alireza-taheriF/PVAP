@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>داشبورد استخدام</title>
+<style>
+:root { --bg:#0b0d17; --fg:#eef0fa; --mut:#9aa0c0; --line:#262b4d; --card:#12152b; --acc:#8b7bff; --ok:#3ddc97; --warn:#ffcf5c; --bad:#ff6b81; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:Tahoma,"Segoe UI",system-ui,sans-serif; line-height:1.8; }
+header { display:flex; justify-content:space-between; align-items:center; padding:16px 22px; border-bottom:1px solid var(--line); flex-wrap:wrap; gap:10px; }
+h1 { font-size:1.2rem; margin:0; } h2 { font-size:1.05rem; margin:0 0 10px; }
+main { max-width:1100px; margin:0 auto; padding:18px; display:grid; gap:18px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+button, select, input { font:inherit; color:inherit; background:#1a1f3f; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+button { cursor:pointer; } button:hover { border-color:#5a52c9; }
+button.primary { background:linear-gradient(135deg,#7c6bff,#b06bff); border-color:transparent; }
+button.danger { border-color:#7a2a44; color:#ffb3c0; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:3px solid #b9b0ff; outline-offset:2px; }
+a { color:#b9b0ff; }
+table { width:100%; border-collapse:collapse; font-size:.95rem; }
+th, td { text-align:right; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--mut); font-weight:600; }
+tr.sel td { background:rgba(139,123,255,.1); }
+.pill { display:inline-block; padding:1px 10px; border-radius:999px; font-size:.82rem; border:1px solid var(--line); }
+.s-hi { color:var(--ok); } .s-mid { color:var(--warn); } .s-lo { color:var(--bad); }
+.form { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+.form label { display:flex; flex-direction:column; gap:4px; color:var(--mut); font-size:.85rem; }
+.muted { color:var(--mut); } .hidden { display:none !important; }
+pre { white-space:pre-wrap; word-break:break-word; background:#0e1124; border:1px solid var(--line); border-radius:12px; padding:14px; max-height:70vh; overflow:auto; font-family:inherit; }
+.warn { background:rgba(255,207,92,.08); border:1px solid rgba(255,207,92,.3); color:#ffe6a3; border-radius:12px; padding:10px 14px; font-size:.9rem; }
+.copy { direction:ltr; text-align:left; font-family:ui-monospace,monospace; font-size:.85rem; word-break:break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>داشبورد استخدام · مصاحبه‌های هوشمند</h1>
+  <span class="muted" id="who"></span>
+</header>
+<main>
+  <div class="warn">امتیازها و جمع‌بندی فقط یک کمک برای بررسی‌اند و از روی <b>متن پاسخ‌ها</b> ساخته می‌شوند. تصمیم استخدام را همیشه انسان می‌گیرد.</div>
+
+  <section class="card" id="newCard">
+    <h2>دعوت‌نامه‌ی جدید</h2>
+    <div class="form">
+      <label>نقش<select id="nrole"></select></label>
+      <label>نام داوطلب (اختیاری)<input id="nname" maxlength="60"></label>
+      <label>مدت (دقیقه، اختیاری)<input id="nmin" type="number" min="0" max="120" style="width:110px"></label>
+      <button class="primary" id="mk" type="button">ساخت لینک</button>
+    </div>
+    <p id="mkout" class="copy hidden"></p>
+  </section>
+
+  <section class="card">
+    <h2>مصاحبه‌ها</h2>
+    <div class="muted" id="empty">هنوز مصاحبه‌ای ثبت نشده است.</div>
+    <div style="overflow:auto"><table id="tbl" class="hidden"><thead><tr><th>داوطلب</th><th>نقش</th><th>تاریخ</th><th>وضعیت</th><th>امتیاز</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <section class="card hidden" id="detail">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <h2 id="dtitle" style="margin:0"></h2>
+      <span><a id="dl" href="#" download>دانلود گزارش (Markdown)</a>
+        <button class="danger" id="del" type="button">حذف اطلاعات داوطلب</button></span>
+    </div>
+    <pre id="report"></pre>
+  </section>
+
+  <section class="card">
+    <h2>دعوت‌نامه‌ها</h2>
+    <div class="muted" id="iempty">دعوت‌نامه‌ای ساخته نشده است.</div>
+    <div style="overflow:auto"><table id="itbl" class="hidden"><thead><tr><th>نقش</th><th>نام</th><th>وضعیت</th><th>لینک</th></tr></thead><tbody id="irows"></tbody></table></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fa = (s) => String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]).replace(".", "٫");
+// the token arrives once in the URL; keep it for this tab only and take it out of the address bar
+let TOKEN = new URLSearchParams(location.search).get("token") || sessionStorage.getItem("pvap_token") || "";
+if (TOKEN) { sessionStorage.setItem("pvap_token", TOKEN); history.replaceState(null, "", location.pathname); }
+const STATUS = { in_progress: "در حال انجام", completed: "کامل", ended_early: "زودتر پایان یافت", time_up: "زمان تمام شد",
+  no_response: "بدون پاسخ", disconnected: "قطع شد" };
+let roles = [], currentId = "";
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, { ...opt, headers: { Authorization: "Bearer " + TOKEN } });
+  if (r.status === 401) { document.body.innerHTML = "<main><div class='card'>توکن نامعتبر است. لینک داشبورد را با توکن درست باز کنید.</div></main>"; throw new Error("unauthorized"); }
+  return r;
+}
+const when = (ts) => ts ? new Date(ts * 1000).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" }) : "—";
+const cls = (v) => v >= 4 ? "s-hi" : v >= 3 ? "s-mid" : "s-lo";
+
+async function load() {
+  if (!roles.length) {
+    roles = await (await fetch("/api/interview/roles")).json();
+    $("nrole").textContent = ""; for (const r of roles) { const o = document.createElement("option"); o.value = r.id; o.textContent = r.title; $("nrole").appendChild(o); }
+  }
+  const list = await (await api("/api/interviews")).json();
+  $("tbl").classList.toggle("hidden", !list.length); $("empty").classList.toggle("hidden", !!list.length);
+  const rows = $("rows"); rows.textContent = "";
+  for (const r of list) {
+    const tr = document.createElement("tr"); if (r.id === currentId) tr.className = "sel";
+    const cells = [r.name || "—", r.role_title || r.role, when(r.started), STATUS[r.status] || r.status];
+    for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+    const sc = document.createElement("td");
+    if (r.scored) { const b = document.createElement("b"); b.className = cls(r.overall); b.textContent = fa(r.overall) + " از ۵"; sc.appendChild(b);
+      const m = document.createElement("div"); m.className = "muted"; m.textContent = (r.method === "llm" ? "مدل زبانی" : r.method === "mixed" ? "ترکیبی" : "قاعده‌ای") + ` · ${fa(r.answered)}/${fa(r.total)} سؤال`; sc.appendChild(m); }
+    else sc.textContent = r.status === "in_progress" ? "…" : "در حال امتیازدهی…";
+    tr.appendChild(sc);
+    const act = document.createElement("td"); const b = document.createElement("button"); b.textContent = "مشاهده"; b.onclick = () => show(r); act.appendChild(b); tr.appendChild(act);
+    rows.appendChild(tr);
+  }
+  const inv = await (await api("/api/invites")).json();
+  $("itbl").classList.toggle("hidden", !inv.length); $("iempty").classList.toggle("hidden", !!inv.length);
+  const ir = $("irows"); ir.textContent = "";
+  for (const i of inv) {
+    const tr = document.createElement("tr");
+    const role = roles.find((r) => r.id === i.role);
+    for (const c of [role ? role.title : i.role, i.name || "—", i.used_by ? "استفاده شد" : "آماده"]) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+    const td = document.createElement("td"); td.className = "copy"; td.textContent = i.url; tr.appendChild(td); ir.appendChild(tr);
+  }
+}
+async function show(r) {
+  currentId = r.id;
+  const md = await (await api(`/api/interviews/${r.id}/report.md`)).text();
+  $("detail").classList.remove("hidden"); $("dtitle").textContent = `${r.name || "داوطلب"} · ${r.role_title || r.role}`;
+  $("report").textContent = md;
+  const blob = new Blob([md], { type: "text/markdown" }); $("dl").href = URL.createObjectURL(blob); $("dl").download = `interview-${r.id}.md`;
+  $("detail").scrollIntoView({ behavior: "smooth" }); load();
+}
+$("del").onclick = async () => {
+  if (!currentId || !confirm("اطلاعات این داوطلب برای همیشه حذف شود؟")) return;
+  await api(`/api/interviews/${currentId}/delete`, { method: "POST" });
+  currentId = ""; $("detail").classList.add("hidden"); load();
+};
+$("mk").onclick = async () => {
+  const q = new URLSearchParams({ role: $("nrole").value, name: $("nname").value, minutes: $("nmin").value || "0" });
+  const r = await api("/api/invites?" + q, { method: "POST" }); const d = await r.json();
+  const out = $("mkout"); out.classList.remove("hidden");
+  out.textContent = d.url || d.error;
+  if (d.url && navigator.clipboard) navigator.clipboard.writeText(d.url).catch(() => {});
+  load();
+};
+load().catch(() => {});
+setInterval(() => load().catch(() => {}), 15000);
+</script>
+</body>
+</html>
